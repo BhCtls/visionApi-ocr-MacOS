@@ -1,0 +1,8 @@
+Building project in release mode...
+Another instance of SwiftPM (PID: 54895) is already running using '/Users/aoi/temp/visionapi/.build', waiting until that process has finished execution...Fetching https://github.com/vapor/vapor.git from cache
+warning: 'vapor': skipping cache due to an error: Couldn’t fetch updates from remote repositories:
+    fatal: unable to access 'https://github.com/vapor/vapor.git/': Failed to connect to github.com port 443 after 37827 ms: Couldn't connect to server
+error: Failed to clone repository https://github.com/vapor/vapor.git:
+    Cloning into bare repository '/Users/aoi/temp/visionapi/.build/repositories/vapor-ad7b9039'...
+    fatal: unable to access 'https://github.com/vapor/vapor.git/': Failed to connect to github.com port 443 after 37831 ms: Couldn't connect to server
+Build failed.
