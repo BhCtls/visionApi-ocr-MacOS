@@ -25,7 +25,7 @@ Send a POST request to `/ocr` with an image file.
 ### Example (cURL)
 
 ```bash
-curl -X POST -F "image=@/path/to/scan.png" http://localhost:8080/ocr
+curl -X POST -F "image=@/path/to/scan.png" http://localhost:24440/ocr
 ```
 
 ### Response

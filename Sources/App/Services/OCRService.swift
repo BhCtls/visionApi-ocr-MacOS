@@ -8,14 +8,14 @@ struct OCRService {
         case recognitionFailed
     }
 
-    func recognizeText(from data: Data, recognitionLevel: VNRequestTextRecognitionLevel = .accurate) async throws -> String {
+    func recognizeText(from data: Data, languages: [String], recognitionLevel: VNRequestTextRecognitionLevel = .accurate) async throws -> String {
         return try await Task.detached(priority: .userInitiated) {
             let requestHandler = VNImageRequestHandler(data: data, options: [:])
 
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = recognitionLevel
             request.usesLanguageCorrection = true
-            request.recognitionLanguages = ["zh-Hans", "en-US"] // Prefer Chinese and English
+            request.recognitionLanguages = languages
 
             do {
                 try requestHandler.perform([request])
