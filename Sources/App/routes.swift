@@ -28,6 +28,10 @@ func routes(_ app: Application) throws {
                 <h1>Pingguo API Hub</h1>
                 <p>Version: 1.0-260316</p>
                 <div class="grid">
+                    <a href="/chunipic" class="nav-btn">
+                         <span class="icon">🎮</span>
+                         <span>ChuniPic Analyzer</span>
+                    </a>
                     <a href="/ocr" class="nav-btn">
                         <span class="icon">📝</span>
                         <span>OCR Text</span>
@@ -58,6 +62,8 @@ func routes(_ app: Application) throws {
 
 
     try app.register(collection: OCRController())
+    let chuniController = ChuniPicController(app: app)
+    try app.register(collection: chuniController)
     try app.register(collection: RemBgController())
     try app.register(collection: SpeechController())
     try app.register(collection: TextController())
