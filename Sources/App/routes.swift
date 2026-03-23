@@ -48,6 +48,10 @@ func routes(_ app: Application) throws {
                         <span class="icon">🔖</span>
                         <span>Text Analytics</span>
                     </a>
+                    <a href="/aesthetics" class="nav-btn">
+                         <span class="icon">✨</span>
+                         <span>Aesthetics</span>
+                    </a>
                 </div>
             </div>
         </body>
@@ -67,4 +71,5 @@ func routes(_ app: Application) throws {
     try app.register(collection: RemBgController())
     try app.register(collection: SpeechController())
     try app.register(collection: TextController())
+    try app.register(collection: AestheticsController())
 }

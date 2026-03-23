@@ -54,9 +54,9 @@ struct TestChuniPicCommand: Command {
                 }
                 
                 // Run async task synchronously for CLI
-                // We must use a Task because processImage is async
+                let musicListCapture = musicList
                 let result = try app.eventLoopGroup.next().makeFutureWithTask {
-                    try await chuniPicService.analyzeImage(data: data, musicList: musicList)
+                    try await chuniPicService.analyzeImage(data: data, musicList: musicListCapture)
                 }.wait()
                 
                 context.console.print("📝 DEBUG OCR INFO: \n\(result.ocrText)")

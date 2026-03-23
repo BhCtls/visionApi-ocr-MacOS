@@ -8,9 +8,16 @@ struct TextTag: Content {
 }
 
 struct TextAnalysisService {
+    // Cache dictionary resources to avoid reloading on every request (O(1) access)
+    private static let cache: (dictionary: Set<String>, lookup: [Character: [String]]) = {
+        let service = TextAnalysisService()
+        let dict = service.loadCustomDictionary()
+        let lookup = service.buildCustomLookup(from: dict)
+        return (dict, lookup)
+    }()
+
     func tagText(text: String) -> [TextTag] {
-        let customDictionary = loadCustomDictionary()
-        let customLookup = buildCustomLookup(from: customDictionary)
+        let (customDictionary, customLookup) = TextAnalysisService.cache
 
         var tags: [TextTag] = []
         var idCounter = 1

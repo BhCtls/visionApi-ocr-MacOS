@@ -1,5 +1,33 @@
 import AVFoundation
 import Vapor
+import Foundation
+
+// Helper to provide thread-safe locking
+private class AudioState: @unchecked Sendable {
+    var audioData = Data()
+    var finished = false
+    private let lock = NSLock()
+    
+    func append(_ data: Data) {
+        lock.lock()
+        defer { lock.unlock() }
+        audioData.append(data)
+    }
+    
+    func finish() -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        if finished { return nil }
+        finished = true
+        return audioData
+    }
+    
+    func isFinished() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return finished
+    }
+}
 
 struct SpeechService {
     func synthesize(text: String, voice: String, rate: Float, volume: Float) async throws -> Data {
@@ -34,26 +62,38 @@ struct SpeechService {
         utterance.volume = volume / 100.0 // volume is 0.0 to 1.0
         
         return try await withCheckedThrowingContinuation { continuation in
-            var audioData = Data()
+            let state = AudioState()
+            
+            // Create a Task for timeout since we don't have a reliable RunLoop
+            Task {
+                try? await Task.sleep(nanoseconds: 10 * 1_000_000_000) // 10 seconds
+                if let data = state.finish() {
+                    continuation.resume(returning: data)
+                }
+            }
             
             // Writing to a buffer using the buffer-based synthesizer logic
-            // AVSpeechSynthesizer.write sends output to a buffer which we can collect.
-            
             synthesizer.write(utterance) { (buffer: AVAudioBuffer) in
+                // Keep synthesizer alive
+                _ = synthesizer
+                
+                if state.isFinished() { return }
+                
                 guard let pcmBuffer = buffer as? AVAudioPCMBuffer else { return }
                 
                 if pcmBuffer.frameLength == 0 {
                     // Done
-                    continuation.resume(returning: audioData)
+                    if let data = state.finish() {
+                        continuation.resume(returning: data)
+                    }
                     return
                 }
                 
                 // Simplified WAV frame collection
-                // In a real production app, we should write the proper WAV header.
-                // For now, we'll return the raw data or a slightly simplified format.
-                if let channelData = pcmBuffer.floatChannelData?[0] {
-                    let size = Int(pcmBuffer.frameLength) * MemoryLayout<Float>.size
-                    audioData.append(Data(bytes: channelData, count: size))
+                if let channelData = pcmBuffer.floatChannelData {
+                    let ptr = channelData[0]
+                    let count = Int(pcmBuffer.frameLength) * MemoryLayout<Float>.size
+                    state.append(Data(bytes: ptr, count: count))
                 }
             }
         }

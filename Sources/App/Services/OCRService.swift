@@ -15,7 +15,14 @@ struct OCRService {
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = recognitionLevel
             request.usesLanguageCorrection = true
-            request.recognitionLanguages = languages
+            
+            if languages.isEmpty {
+                if #available(macOS 13.0, *) {
+                    request.automaticallyDetectsLanguage = true
+                }
+            } else {
+                request.recognitionLanguages = languages
+            }
 
             do {
                 try requestHandler.perform([request])

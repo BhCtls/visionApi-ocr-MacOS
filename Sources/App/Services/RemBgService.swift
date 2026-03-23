@@ -14,7 +14,102 @@ struct RemBgService {
             throw RemBgError.invalidImageData
         }
         
-        // Fallback approach for macOS 12+ using edge detection
+        // Use Vision framework for better segmentation
+        // macOS 14+ supports VNGenerateForegroundInstanceMaskRequest
+        if #available(macOS 14.0, *) {
+            let request = VNGenerateForegroundInstanceMaskRequest()
+            let handler = VNImageRequestHandler(ciImage: ciImage, options: [:])
+            
+            do {
+                try handler.perform([request])
+                guard let result = request.results?.first as? VNInstanceMaskObservation else {
+                    throw RemBgError.processingFailed
+                }
+                
+                let mask = try result.generateScaledMaskForImage(forInstances: result.allInstances, from: handler)
+                let maskImage = CIImage(cvPixelBuffer: mask)
+                
+                // Use CIBlendWithMask which expects:
+                // inputImage (Foreground)
+                // inputBackgroundImage (Background)
+                // inputMaskImage (Grayscale 0..1 mask where 1=allow foreground)
+                let blendFilter = CIFilter(name: "CIBlendWithMask")
+                blendFilter?.setValue(ciImage, forKey: kCIInputImageKey)
+                // We want transparent background, so inputBackgroundImage is nil or transparent black (default).
+                // Or if we need explicit transparent:
+                // blendFilter?.setValue(CIImage(color: .clear), forKey: "inputBackgroundImage")
+                blendFilter?.setValue(maskImage, forKey: "inputMaskImage")
+                
+                guard let resultImage = blendFilter?.outputImage else {
+                    throw RemBgError.processingFailed
+                }
+                
+                let context = CIContext()
+                guard let cgImage = context.createCGImage(resultImage, from: resultImage.extent) else {
+                    throw RemBgError.processingFailed
+                }
+                
+                let nsImage = NSImage(cgImage: cgImage, size: resultImage.extent.size)
+                guard let tiffData = nsImage.tiffRepresentation,
+                      let bitmap = NSBitmapImageRep(data: tiffData),
+                      let pngData = bitmap.representation(using: .png, properties: [:]) else {
+                    throw RemBgError.processingFailed
+                }
+                
+                return pngData
+            } catch {
+                throw RemBgError.processingFailed
+            }
+        }
+        
+        // Fallback for macOS 12+ using VNGeneratePersonSegmentationRequest (only works well for people)
+        if #available(macOS 12.0, *) {
+             let request = VNGeneratePersonSegmentationRequest()
+             request.qualityLevel = .balanced
+             request.outputPixelFormat = kCVPixelFormatType_OneComponent8
+             
+             let handler = VNImageRequestHandler(ciImage: ciImage, options: [:])
+             do {
+                 try handler.perform([request])
+                 guard let observation = request.results?.first as? VNPixelBufferObservation else {
+                     throw RemBgError.processingFailed
+                 }
+                 
+                 var maskImage = CIImage(cvPixelBuffer: observation.pixelBuffer)
+                 
+                 // Scale mask to original image size
+                 let scaleX = ciImage.extent.width / maskImage.extent.width
+                 let scaleY = ciImage.extent.height / maskImage.extent.height
+                 maskImage = maskImage.transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
+                 
+                 // Use CIBlendWithMask
+                 let blendFilter = CIFilter(name: "CIBlendWithMask")
+                 blendFilter?.setValue(ciImage, forKey: kCIInputImageKey)
+                 blendFilter?.setValue(maskImage, forKey: "inputMaskImage")
+                 
+                 guard let resultImage = blendFilter?.outputImage else {
+                     throw RemBgError.processingFailed
+                 }
+                 
+                 let context = CIContext()
+                 guard let cgImage = context.createCGImage(resultImage, from: resultImage.extent) else {
+                     throw RemBgError.processingFailed
+                 }
+                 
+                 let nsImage = NSImage(cgImage: cgImage, size: resultImage.extent.size)
+                 guard let tiffData = nsImage.tiffRepresentation,
+                       let bitmap = NSBitmapImageRep(data: tiffData),
+                       let pngData = bitmap.representation(using: .png, properties: [:]) else {
+                     throw RemBgError.processingFailed
+                 }
+                 
+                 return pngData
+             } catch {
+                 throw RemBgError.processingFailed
+             }
+        }
+
+        // Fallback approach for older macOS using edge detection (as originally attempted)
         // VNGenerateForegroundInstanceMaskRequest requires macOS 14, so we use a simpler method
         let context = CIContext(options: nil)
         
